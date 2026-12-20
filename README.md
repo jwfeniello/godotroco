@@ -1,6 +1,9 @@
-<img width="2172" height="724" alt="f2d1a7a5-67ec-46bd-97a7-5af25e8f6eba" src="https://github.com/user-attachments/assets/0ae236c3-e014-40bd-bdd6-0c014f6a4c7f" />
-
-
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/godotroco-dark.png">
+    <img src="docs/godotroco.png" alt="GodotRoco" width="760">
+  </picture>
+</p>
 
 A 2D soft-body, world-tilt platformer engine for Godot 4.8 in GDScript.
 
@@ -32,6 +35,12 @@ With local assets (below) this plays the 40 original stages. Without them it ope
 | `tests/` | See below |
 
 `ReferenceSim` and `StageObjects` do not use the scene tree, so they can be tested headless or moved to C++.
+
+## Play from your own disc image
+Double-click **`Play GodotRoco.bat`**. The first time it asks for your own LocoRoco (USA) disc image (`.iso`, not `.cso`),
+reads the game data from it into `local_assets/` (a few minutes), and then starts the game; after that it starts at once.
+It needs Python 3, Godot 4 and, for sound, ffmpeg, and offers to install whatever is missing with winget.
+`Play GodotRoco.bat -Reimport` reads the disc image again.
 
 ## Local assets
     python tools/import_local_assets.py path\to\your.iso
