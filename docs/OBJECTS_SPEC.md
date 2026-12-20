@@ -988,7 +988,12 @@ CONFIRMED (T+D). Completes PHYSICS_SPEC 5.5. In 25 of 28 placements the rectangl
   - b is changed by adding to it. Part 1 of the same update has already moved b into h and left it at 0 (unless |b| was above 10). So in practice **b is set** to this value, as you measured.
   - Where the two 20-point ranges overlap (N < 40) both are applied, so the b values **add** and w is multiplied twice.
   - The tilt value the water compares is the game's tilt variable of that step. You measured one more step than the tilt you watched. That fits if this variable reaches its last value one step after the tilt you watched (LIKELY).
-- *Splash and sloshing* (CONTRADICTS your measurement): the splash subtracts from b of the two end points of the crossed segment **without any test of b**. I found no rule that skips it while the surface sloshes. Two things could make a splash look missing in a reading of b. A splash comes in the collision stage, after the water's update, and is moved into h at the start of the next update. And in a sloshing step the slosh value is added on top. Not settled.
+- *Splash and sloshing.* **Measured:** while the surface sloshes, a body crossing it makes no splash (4-8: two crossings at 1.10 and 0.98 u/step show pure slosh values in b, and the surface stays within 0.15 u of a model without those splashes). Use this. The cause is not found in the code. What is checked, CONFIRMED (T):
+  - The splash depends only on the crossing found by the surface test and on the centroid speed (> 0.7 u/step). It subtracts from b of the segment's two end points with no test of b, and nothing overwrites b after it in the same step.
+  - The slosh adds to b; it does not set it.
+  - The surface segments do not read the line directly. Their end points are switched to the newly built line only when a body runs the deep-water test of that step (passes 1 to 4, PHYSICS_SPEC 5.2.1). Until then they still describe the line of the step before.
+  - Not settled: whether the water's update comes before or after the collision stage within a step. It is run by a stage task whose place I did not find.
+  - LIKELY explanation: in a sloshing step the line moves fast, and the crossing test sees a line of another moment than the one you read, so it finds no crossing. Then only the second branch of the surface test applies, which makes no splash.
 - Starting heights are random, so exact surface heights cannot be reproduced, only their size (about 3 u).
 
 **Reading the surface from a running game (data layout).** CONFIRMED (T)
