@@ -301,7 +301,14 @@ func unfold() -> void:
 
 
 ## Starts a face clip. After `ticks` (0: never) another one follows.
+## A clip started in a step is drawn from the next one on: this step still shows the old clip at its tick.
+var drawn_clip := ""
+var drawn_tick := 0.0
+
 func play(name_: String, ticks := 0, after := "stay") -> void:
+	if drawn_clip == "":
+		drawn_clip = clip
+		drawn_tick = clip_tick
 	clip = name_
 	clip_tick = 0.0
 	clip_rate = [0.5, 1.0].pick_random() if name_ == "kyoro" else 1.0
@@ -330,9 +337,12 @@ func lean_in_place() -> void:
 
 ## The clip's movement, applied to the points around the top. It adds no speed. PHYSICS_SPEC 1.10.
 func lean() -> void:
-	if clip_tick <= 0.0:
+	var shown := drawn_clip if drawn_clip != "" else clip
+	var tick := drawn_tick if drawn_clip != "" else clip_tick
+	drawn_clip = ""
+	if tick <= 0.0:
 		return
-	var by := FaceMotion.at(clip, int(clip_tick))
+	var by := FaceMotion.at(shown, int(tick))
 	if by == Vector2.ZERO:
 		leaned.fill(Vector2.ZERO)
 		return

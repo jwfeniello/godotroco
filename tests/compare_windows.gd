@@ -138,6 +138,7 @@ func windows(level: LevelData, frames: Array, from: int, folder := "", run := ""
 		if i - start >= WINDOW and not frames[i].bodies.is_empty() and not frames[i - 1].bodies.is_empty() and not frozen(frames, i) and not frozen(frames, i - 1):
 			start = i
 			resync(sim, frames[i - 1], frames[i])
+			put_back_water(sim, i)
 	return out
 
 
@@ -162,6 +163,30 @@ static func frozen(frames: Array, i: int) -> bool:
 		if frames[i].bodies[k].points != frames[i - 1].bodies[k].points or frames[i].bodies[k].points == frames[i].bodies[k].get("prev"):
 			return false
 	return true
+
+
+var _wave_series: Array = []
+
+## Like the blobs, the water is put back as the real game had it at a window start, where it was read from memory
+## (tools/emu/waves.mjs). Reads can be one frame off from run to run, so the reading whose angle fits ours is taken.
+func put_back_water(sim: ReferenceSim, i: int) -> void:
+	if _wave_series.is_empty() or OS.has_environment("COUNT_WATER_AS_BEFORE"):
+		return
+	for water: StageWater.Water in sim.objects.waters:
+		var best: Dictionary = {}
+		var fit := 0.002
+		for entry: Dictionary in _wave_series:
+			if absi(int(entry.frame) - i) > 2:
+				continue
+			for pool: Dictionary in entry.pools:
+				if absf(water.world.origin.x - pool.x) < 0.5 and pool.hits.size() == 1 and absf(float(pool.hits[0].phi) - water.lean) < fit:
+					fit = absf(float(pool.hits[0].phi) - water.lean)
+					best = pool.hits[0]
+		if best:
+			water.heights = PackedFloat32Array(best.h)
+			water.speeds = PackedFloat32Array(best.w)
+			water.impulses = PackedFloat32Array(best.b)
+			water._shape()
 
 
 ## One step with the buttons of the recording.
@@ -211,6 +236,10 @@ func place_characters(sim: ReferenceSim, folder: String, run: String) -> void:
 	if known.has("meal"):                # Which of three steps the game looks for fruit in, seen from its gulps.
 		sim.objects.meal_phase = int(known.meal)
 		known.erase("meal")
+	_wave_series = []
+	if known.has("wave_windows"):
+		_wave_series = JSON.parse_string(FileAccess.get_file_as_string(known.wave_windows))
+		known.erase("wave_windows")
 	if known.has("waves"):               # Read from the real game's memory (tools/emu/waves.mjs), at frame 1 where we start.
 		var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(known.waves))
 		var pools: Array = read[1].pools if read[0].has("frame") else read
@@ -220,7 +249,7 @@ func place_characters(sim: ReferenceSim, folder: String, run: String) -> void:
 					water.heights = PackedFloat32Array(pool.hits[0].h)
 					water.speeds = PackedFloat32Array(pool.hits[0].w)
 					water.impulses = PackedFloat32Array(pool.hits[0].b)
-					water.lean = -float(pool.hits[0].phi)
+					water.lean = float(pool.hits[0].phi)
 					water.tilt_was = float(pool.hits[0].target) * signf(sim.tilt)
 					water.tilt_before = 0.0
 					water._shape()

@@ -236,8 +236,12 @@ Your figures for N = 16 (0.67, 0.5, 0.33, 0.17) fit these weights if they are di
 - "eat" for 90 ticks uses ticks 1 to 90 in 90 steps. In the 91st step "stay" follows at tick 0. Tick 90 is tick 18 of the table, where y is 0, so a gulp that runs its full length leaves only the last 0.010 u. When it is cut off earlier, up to 0.83 u stay in the ring.
 
 **Swimming.** CONFIRMED (T)
-- Let s be the step whose collision stage finds the body in the water (surface test, OBJECTS_SPEC 13.4). In the behaviour part of s + 1 it goes over to swimming, with no new clip yet. In s + 2 the clip starts at tick 0, and the righting push begins. **The first movement comes in s + 3, with tick 1.** That is what the code gives with the order bodies, behaviour, collision, which I checked again. You measured the start one step earlier (s + 1, first movement in s + 2). Not settled; LIKELY a difference of one step in which step the reading counts as s.
-- This needs a body that is not gulping, jumping, splitting or carried by wind, and gather not held.
+- Let s be the step whose collision stage finds the body in the water (surface test, OBJECTS_SPEC 13.4). In the behaviour part of s + 1 it goes over to swimming, with no new clip yet. In s + 2 the clip starts at tick 0, and the righting push begins. **The first movement comes in s + 3, with tick 1.** This agrees with your measurement in 4-8: surface test first true in the collision stage of frame 55, first swimming push in 57, first clip movement in 58.
+  - Why two steps: in s + 1 the behaviour part changes the state and does nothing else for this body in that step. The swimming state's own update (righting push, sideways push, clip) first runs in s + 2.
+  - One step with the surface test found is enough; nothing needs two in a row.
+- This needs a body that is not gulping, jumping, splitting or carried by wind, and gather not held. CONFIRMED (T)
+  - *Jumping* means only the step in which a jump release is handed to the physics: in that step the jump value (3 + 4 q^2) / 7 is above 0 (q = charge). While L+R is held the value is 0, and from the step after the release it is 0 again. In water it is the same; the factor 0.3 plays no part here.
+  - In that one step the body goes to ordinary behaviour instead. So a release can delay the start of swimming by one step, and only if it falls in step s + 1. Holding L+R does not block it.
 - In every later step: tilt above 20 degrees gives "swim", otherwise "swimcenter". If that is not the clip playing, it is started **at tick 0: the tick is not kept**. The next step moves the points by the whole difference between the old offset and tick 1 of the new clip.
 - "swim" is one clip for both sides. With gravity pulling to the left, x changes sign; going straight from one side to the other does not restart it.
 - Leaving the water: the clip goes on during the 61 ticks of OBJECTS_SPEC 13.4. Then "oh" starts, and the last offset is not taken back.
@@ -758,6 +762,36 @@ A query with the box x -560 to -520, y 500 to 540 gives, in this order (one grou
 - Otherwise take the line through C along the water's pull direction, 1000 x the pull long each way (78.4 u at buoyancy 4). The body is in the water if this line crosses the piece and C is on the lower side.
 - The "distance from the surface" in the 5 u rule of 5.5 is measured along that line. In the step in which C crosses the surface, the length of C's path in the step is used instead.
 - Water is ignored while C is inside one of the two dry boxes a piece of water can have.
+
+**The water tests exactly.** CONFIRMED (T). Coordinates y up; C = the centre of this collision stage (5.5.1), C0 = the stored centre of the step before. Both tests come in the collision stage of each body, before all contacts: first the deep test (pass 1), then the surface test (pass 2), each for every piece found by the search box.
+
+*The line.* For the water's local frame let s_x be its x scale and phi its present turn. Phi is the value of **this** step: it is moved toward minus the tilt and the line is rebuilt in the water's own update, which comes before the collision stage. Point i (0 to N - 1):
+- a_i = s_x (100 i / (N - 1) - 50) + offset_x;
+- e_i = offset_y + wave_high x h_i for 0 < i < N - 1, and **e = offset_y for the two end points** (their h is not used here);
+- world point = pos + (a_i - e_i sin phi, a_i tan phi + e_i cos phi).
+- So e acts along the turned axis (cos phi upward, -sin phi sideways), with x of each a_i kept. This is the formula you use; the difference in your case lies in the deep test.
+- The pieces of the surface take their end points from this line (refreshed in the deep test of the same step, OBJECTS_SPEC 13.4).
+
+*Deep test.* The area is the four-cornered polygon, in this order:
+1. the left end of the line, lowered: a = -50 s_x + offset_x, e = offset_y - 5, turned as above with this step's phi;
+2. the right end, lowered in the same way;
+3. the bottom right corner;
+4. the bottom left corner. Both bottom corners are fixed at load, 100 x scale y below the surface (OBJECTS_SPEC 13.4).
+- C is inside if for each edge k (corner k to corner k + 1, the last back to corner 1): (P_k+1 - P_k) x (C - P_k+1) <= 0, with a x b = a_x b_y - a_y b_x. A single positive value means outside.
+- **The top of this area is the straight line between the two lowered ends. The wave heights play no part in it.** A body in a wave crest can be above the surface line and still inside this area.
+- Inside: the body is in the water. Gravity of the next step = the pull (0.0196 x buoyance along the camera's up, 0.0784 u/step^2), damping = resistance. Unless C is inside a dry box.
+
+*Surface test,* for each surface piece from A to B (A the left point), in the order the tree gives them:
+1. *Crossing branch,* only if the upright box around C0 and C overlaps the piece's box (strict on the larger side, as in 5.2). The line C0 to C must cross the piece, both parameters between 0 and 1 inclusive (none if the two lines are parallel within 1.2e-7).
+   - If it crosses and (B - A) x (C - C0) < 0, that is a move toward the lower side: in the water, with gravity = pull and damping = resistance, and the body counts as found by the surface test (swimming, 1.10).
+   - If it crosses, also the splash (OBJECTS_SPEC 13.4). Then, if |C - C0| < 5, the gravity of the next step is multiplied by |C - C0| / 3, whichever way it crossed. **The piece is then done**; the other branch is not run for it.
+2. *Line branch,* when the box does not overlap or there is no crossing. Take the segment from C - 1000 G to C + 1000 G, with G the pull vector (camera up x 0.0784, so 78.4 u each way), and its crossing X with the piece, both parameters between 0 and 1.
+   - If there is one and (B - A) x (C - B) < 0 (C on the lower side of the piece's line), it is in the water as above, also counting as found.
+   - **"Below" is this side test against the piece's line, not a comparison of heights.**
+   - Then, if q = |C - X| < 5, gravity is multiplied by q / 3, whichever side C is on.
+- **Nothing in the surface test takes a body out of the water.** A body above the surface keeps what the deep test or an earlier piece set; only the factor q / 3 (or |C - C0| / 3) is applied to it. So in your case: if C is inside the deep area, its gravity is the pull, multiplied by q / 3 = 2.16 / 3 = 0.72. That is upward, as in water.
+- *Several pieces:* each one that applies sets gravity anew to the pull, which removes factors applied before. Each factor multiplies what is there at that moment, so two pieces with q < 5 multiply twice. With pieces in tree order, the last piece that sets the pull, and every factor after it, decide.
+- The test is skipped entirely while C is inside one of the water's two dry boxes.
 
 ### 5.6 Checks for a reimplementation (DERIVED, flat floor)
 

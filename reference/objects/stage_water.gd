@@ -88,33 +88,40 @@ class Water extends StageNode:
 		var right := surface[n - 1] + Vector2(0, 5)
 		var x := world.origin.x + float(props.offset_x)
 		var bottom := world.origin.y + depth
+		# Deep test first: inside the straight line between the lowered ends, waves ignored. It gives the pull.
 		var inside := Geometry2D.is_point_in_polygon(c, PackedVector2Array([left, right, Vector2(x + half, bottom), Vector2(x - half, bottom)]))
 		var factor := 1.0
 		var found := false
 		var u := stage.sim.up()
 		var moved := c.distance_to(before)
+		# Then each piece: finding the body below sets the pull again, dropping earlier factors; every factor
+		# multiplies what is there. It never takes a body out of the water. PHYSICS_SPEC 5.5.1.
 		for i in n - 1:
 			var p := surface[i]
 			var e := surface[i + 1]
-			# Only pieces whose box meets the body's upright box, points before and after the step. PHYSICS_SPEC 5.5.1.
+			# Only pieces whose box meets the body's upright box, points before and after the step.
 			if not b.zone_box.intersects(Rect2(p, Vector2.ZERO).expand(e), true):
 				continue
 			var hit: Variant = Geometry2D.segment_intersects_segment(before, c, p, e)
 			if hit != null:
-				inside = (e - p).cross(c - p) > 0.0
-				found = inside
+				if (e - p).cross(c - before) > 0.0:      # Moving to the lower side.
+					inside = true
+					found = true
+					factor = 1.0
 				if moved < 5.0:
-					factor = moved / 3.0
+					factor *= moved / 3.0
 				if moved > 0.7:
 					_splash(i, hit, moved, b.units)
-				break
-			hit = Geometry2D.segment_intersects_segment(c - u * 78.0, c + u * 78.0, p, e)
+				continue
+			hit = Geometry2D.segment_intersects_segment(c - u * 78.4, c + u * 78.4, p, e)
 			if hit != null:
-				inside = (e - p).cross(c - p) > 0.0
-				found = found or inside
+				if (e - p).cross(c - p) > 0.0:
+					inside = true
+					found = true
+					factor = 1.0
 				var q := c.distance_to(hit)
 				if q < 5.0:
-					factor = q / 3.0
+					factor *= q / 3.0
 		b.water_factor = factor
 		if inside:
 			b.water = self

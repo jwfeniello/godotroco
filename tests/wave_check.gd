@@ -19,7 +19,7 @@ func _initialize() -> void:
 	water.heights = PackedFloat32Array(first.h)
 	water.speeds = PackedFloat32Array(first.w)
 	water.impulses = PackedFloat32Array(first.b)
-	water.lean = -float(first.phi)
+	water.lean = float(first.phi)
 	water.tilt_was = float(first.target) * signf(sim.tilt)
 	water.tilt_before = 0.0
 	var shift := int(a[3]) if a.size() > 3 else 0

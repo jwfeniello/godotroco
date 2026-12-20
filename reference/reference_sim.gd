@@ -395,13 +395,14 @@ func _swim(b: ReferenceBlob) -> void:
 	if b.mode != ReferenceBlob.Mode.SWIM:
 		b.end_mode()
 		b.mode = ReferenceBlob.Mode.SWIM
+		return                     # The step of the switch does nothing else. PHYSICS_SPEC 1.10, measured in 4-8.
 	_right_itself(b, up(), 0.1)
 	if merging and blobs.size() > 1:
 		var to := Vector2.ZERO
 		for o in blobs:
 			to += o.centroid * o.units / total_units()
 		b.shove((to - b.core).limit_length(1.0) * 0.05)
-	if absf(tilt) <= StageWater.Water.SWIM_TILT or b.swim_lock > 0:
+	if absf(tilt) < StageWater.Water.SWIM_TILT - 0.0001 or b.swim_lock > 0:
 		return
 	# Sideways on screen, towards where gravity pulls: turned with the world.
 	var side := up().orthogonal()
@@ -611,10 +612,11 @@ func _express(b: ReferenceBlob) -> void:
 		if b.gulps_now:
 			b.gulps_now = false
 			b.clip_tick = 1.0
+			b.drawn_clip = ""           # Measured: a fruit's gulp already moves the body in this step.
 	if b.mode == ReferenceBlob.Mode.SWIM:
-		var fast := absf(tilt) > StageWater.Water.SWIM_TILT
+		var fast := absf(tilt) >= StageWater.Water.SWIM_TILT - 0.0001     # 20 degrees itself counts. Measured in 4-8.
 		b.mirrored = fast and tilt < 0.0
-		if b.clip != ("swim" if fast else "swimcenter"):
+		if b.clip_mode == ReferenceBlob.Mode.SWIM and b.clip != ("swim" if fast else "swimcenter"):     # From the step after the switch.
 			b.play("swim" if fast else "swimcenter")
 	elif b.mode != b.clip_mode and not b.busy:
 		b.mirrored = b.mode == ReferenceBlob.Mode.WANDER and b.wander < 0
