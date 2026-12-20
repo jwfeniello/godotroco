@@ -731,6 +731,21 @@ CONFIRMED (T+D)
 - A blob eats or searches (13.6) only one thing at a time; while busy it can bump other berries without eating them.
 - A normal blob that comes within 50 u of a berry or bush becomes *curious* (16.5) and, once nearly still for 30 ticks, hops toward it.
 
+**The eating body, step by step.** CONFIRMED (T). Step s = the step whose behaviour part starts eating (the clip at tick 0); the touch was in the collision stage of the step before.
+- *The bite itself* changes nothing in the body: no stop, no pull toward the berry, no change of velocity or previous positions. The berry stops being solid in step s.
+- *Leaving ordinary behaviour in step s:* m (PHYSICS_SPEC 1.8) becomes 1, unless the body is inside a stiffness area or clings to a sticky surface. So from s + 1 the springs use m = 1, and the tangential rolling nudge of 1.8 stops. A body that was rolling with the assist therefore changes shape and spin at once.
+- *From s + 1 on* the eating state runs the cycle of PHYSICS_SPEC 4.7, but **without the hop**: phase A, then phase B for good.
+  - **Phase A:** righting push 0.05 per tick (the formula of 4.7, about the stored centre, current positions only, independent of n and of speed). A counter rises by 1 per tick. When it is above W, planting is tried each tick (4.7: lower-third points pushed out within 45 degrees of up in the last collision stage).
+  - W = 60 once the stage is ready (`stageready`, 17.4), 20 before.
+  - **Phase B, planted:** no righting push. Each tick, if the support test holds, the planted points get **current and previous positions both set** to their planted places. If it fails, the points are released and planting is tried again.
+  - The eating state has no hop, so once planted it stays in phase B until eating ends.
+- **The phase and the counter belong to the body's eating state and are kept between two eatings.** They are not reset when eating starts again:
+  - a body that has never eaten a berry starts in phase A with the counter at 0, so it plants after W ticks (your 60 steps in 1-7);
+  - a body that has eaten a berry before is normally still in phase B. Then the **start of eating re-plants at once**, in step s, with the contact records of the step before. In s + 1 the planted points (only lower-third points: 6 to 10 for N = 16) are held, so their previous positions jump to the planted places, and there is no righting push. That fits what you measured in 4-1 (points 6 to 9 and a rotation of about 0.04 u).
+  - If no point qualifies at that moment, it stays in phase B with no point planted; the support test then fails, the points are released, and planting is tried again.
+  - A new body (growth, merge, split, damage) has a fresh eating state.
+- Searching a bush (13.6) LIKELY works the same way; not traced.
+
 ### 10.5 muimui (81 levels, 230)
 CONFIRMED (T+D)
 - Up to three per stage (muimui_no 1 to 3). Shows an idle animation until in_finish arrives from its muimui_wavehand template (8.1). Then: out_get fires and it is marked as found; its leaving animation plays; then out_finish.
@@ -954,6 +969,43 @@ So a blob slides down to the tip in roughly a second and then swings there. Ther
 | 5 | 53 | 109 | 73 | 76 / 4.7 |
 | 10 | 53 | 115 | 81 | 88 / 4.6 |
 | 20 | 36 | 129 | 93 | 102 / 4.4 |
+
+**Reading a rope from a running game (data layout).** CONFIRMED (T) unless marked. The same object serves the rope and the tongue of putoragenyo (15.10); they differ only in the kind field.
+
+*Finding it.*
+- (a) **Through a hanging body:** body **+1644** points to the rope segment the body holds; it is set at the grab and kept while hanging. That segment record holds at **+132** a pointer to the rope object. The segment's number is (segment address - (rope + 336)) / 144.
+- (b) **By position, at any time:** the rope object keeps the home places of Q0 and Q1 as (x, y, 0.0, 1.0) at **+304** and **+320**, in world coordinates. For a rope whose parent does not move, these are fixed from load: Q0's home is the node's world position, and Q1's is 20 x scale y below it. Search for (x, y, 0.0, 1.0, x, y - 20 sy, 0.0, 1.0). LIKELY the same layout when the parent moves, but then the values are worked out anew each step.
+
+*The rope object.*
+
+| Offset | Type | Content |
+|---|---|---|
+| +160, +164 | 2 pointers | the two position buffers, 6 points each |
+| +168 | int | which buffer holds the **current** positions (0 or 1); the other holds the previous ones. It flips at every step of the rope |
+| +172 | int | number of points (6) |
+| +188 | float | velocity kept per step (0.9) |
+| +304 | 4 floats | home of Q0 (x, y, 0, 1) |
+| +320 | 4 floats | home of Q1 (x, y, 0, 1) |
+| +336 + 144 k | 144 bytes | segment k (k = 0 to 4), from Q k to Q k+1 |
+| +1700 | byte | set to 1 while a blob holds a segment, cleared at the end of each rope step |
+| +1712 | int | kind: 0 or 1 rope, 2 the tongue of putoragenyo |
+
+*One position buffer:* 6 points of 8 bytes each, (x, y) as floats, Q0 first. Read the current set as the buffer named by +168, the previous set as the other one.
+
+*One segment record* (the fields that matter):
+
+| Offset | Type | Content |
+|---|---|---|
+| +64 | int | the rope's number (digits at the end of the node name), used by the regrab rule |
+| +68, +72 | 2 pointers | to its upper and lower point, in the **current** buffer; set anew after every step of the rope |
+| +76, +80 | 2 floats | lower point minus upper point |
+| +84, +88 | 2 floats | the same as a unit vector |
+| +92 | float | length |
+| +132 | pointer | the rope object |
+
+*Not in the rope:* the place s along the segment, and the hold point. They belong to the body's hanging state, which I did not trace to a fixed offset. The body's +1644 shows which segment it is on.
+
+*Start of the swing.* At load both buffers hold the rest shape exactly, so the rope starts without speed. It swings only from tilting gravity (and from blobs), and like every object it is stepped only while its box (the points' box widened by 50 u) touches the screen area (1.7). So a rope that has already been on screen carries a swing from those steps. Read the two buffers at the start of a recording to start from the real state.
 
 ### 13.4 water (16 levels, 28 nodes)
 CONFIRMED (T+D). Completes PHYSICS_SPEC 5.5. In 25 of 28 placements the rectangle below overlaps the basin cut into the terrain on both sides, which checks the extents.

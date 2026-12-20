@@ -105,6 +105,7 @@ func windows(level: LevelData, frames: Array, from: int, folder := "", run := ""
 		lead += 1
 	var sim := start_from(level, frames.slice(lead))
 	place_characters(sim, folder, run)
+	put_back_ropes(sim, frames, lead + 1)
 	var input := ReferenceInput.new(sim.params)
 	for frame: Dictionary in frames.slice(0, lead + 1):
 		input.update(0.0, frame.keys.contains("L"), frame.keys.contains("R"))
@@ -166,6 +167,40 @@ static func frozen(frames: Array, i: int) -> bool:
 
 
 var _wave_series: Array = []
+var _rope_reads: Array = []
+
+## A rope's swing when a recording starts is not known (OBJECTS_SPEC 13.3: it swings whenever it is on screen), so it
+## is set from tools/emu/ropes.mjs at the first frame, like the waves. Only there: our rope differs from the real one
+## by 1 to 3 u later on, and setting it in the middle of a run breaks the pairing with our own blob.
+## The read whose blob matches the recorded blob is taken; its current buffer is the one whose top point sits in place.
+func put_back_ropes(sim: ReferenceSim, frames: Array, i: int) -> void:
+	if _rope_reads.is_empty() or OS.has_environment("COUNT_ROPES_AS_BEFORE") or frames[i].bodies.is_empty():
+		return
+	var at := middle(points_of(frames[i].bodies[0]))
+	var best: Dictionary = {}
+	var fit := 0.05
+	for entry: Dictionary in _rope_reads:
+		for blob: Dictionary in entry.blobs:
+			var d := Vector2(blob.x, blob.y).distance_to(at)
+			if d < fit:
+				fit = d
+				best = entry
+	if best.is_empty():
+		return
+	for pool: Dictionary in best.pools:
+		if pool.hits.size() != 1:
+			continue
+		for node in sim.objects.nodes:
+			if node is StageWater.Rope and node.world.origin.distance_to(Vector2(pool.x, pool.y)) < 0.5:
+				var a: Array = pool.hits[0].now
+				var b: Array = pool.hits[0].last
+				if Vector2(b[0][0], b[0][1]).distance_to(node.world * Vector2(0, node.top)) < Vector2(a[0][0], a[0][1]).distance_to(node.world * Vector2(0, node.top)):
+					var t := a
+					a = b
+					b = t
+				for k in 6:
+					node.now[k] = Vector2(a[k][0], a[k][1])
+					node.last[k] = Vector2(b[k][0], b[k][1])
 
 ## Like the blobs, the water is put back as the real game had it at a window start, where it was read from memory
 ## (tools/emu/waves.mjs). Reads can be one frame off from run to run, so the reading whose angle fits ours is taken.
@@ -237,6 +272,10 @@ func place_characters(sim: ReferenceSim, folder: String, run: String) -> void:
 		sim.objects.meal_phase = int(known.meal)
 		known.erase("meal")
 	_wave_series = []
+	_rope_reads = []
+	if known.has("rope_reads"):
+		_rope_reads = JSON.parse_string(FileAccess.get_file_as_string(known.rope_reads))
+		known.erase("rope_reads")
 	if known.has("wave_windows"):
 		_wave_series = JSON.parse_string(FileAccess.get_file_as_string(known.wave_windows))
 		known.erase("wave_windows")

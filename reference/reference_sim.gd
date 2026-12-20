@@ -573,7 +573,16 @@ func _behave(b: ReferenceBlob) -> void:
 		b.gazing = b.staying == 3
 		b.phase = ReferenceBlob.Phase.SETTLE
 		b.phase_ticks = 0 if was_idle or b.waiting or b.busy else 60
+		b.eating = eats
+		if eats and b.eaten_planted:
+			# Planted at the end of an earlier meal: it plants again at once, with no righting.
+			b.phase = ReferenceBlob.Phase.PLANTED
+			b.phase_ticks = 0
+			_plant(b, u, true)
 	elif b.stays and b.staying < 2 and not b.waiting and not b.busy:
+		if b.eating:
+			b.eaten_planted = b.phase == ReferenceBlob.Phase.PLANTED
+			b.eating = false
 		b.end_mode()
 	if b.stays:
 		b.mode_ticks = 600
@@ -612,7 +621,7 @@ func _express(b: ReferenceBlob) -> void:
 		if b.gulps_now:
 			b.gulps_now = false
 			b.clip_tick = 1.0
-			b.drawn_clip = ""           # Measured: a fruit's gulp already moves the body in this step.
+			b.drawn_clip = ""           # Measured: a fruit gulp already moves the body in this step (988 against 987 without).
 	if b.mode == ReferenceBlob.Mode.SWIM:
 		var fast := absf(tilt) >= StageWater.Water.SWIM_TILT - 0.0001     # 20 degrees itself counts. Measured in 4-8.
 		b.mirrored = fast and tilt < 0.0

@@ -174,6 +174,10 @@ func was_knocked(up: Vector2) -> bool:
 	return contact_sum.length() > 3.0 and contact_sum.normalized().dot(up) < 0.71
 
 
+## The eating state keeps its phase from one meal to the next; a new body starts afresh. OBJECTS_SPEC 10.4.
+var eating := false
+var eaten_planted := false
+
 func end_mode() -> void:
 	mode = Mode.NONE
 	gazing = false
