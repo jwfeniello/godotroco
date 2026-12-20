@@ -38,7 +38,7 @@ class Water extends StageNode:
 		surface.resize(n)
 		for i in n:
 			var a := lerpf(-half, half, i / (n - 1.0))
-			var e: float = heights[i] * props.wave_high - props.offset_y
+			var e: float = (0.0 if i == 0 or i == n - 1 else heights[i] * props.wave_high) - props.offset_y     # The ends stay at the surface.
 			surface[i] = Vector2(world.origin.x + props.offset_x + a - e * sin(lean), world.origin.y - a * tan(lean) - e * cos(lean))
 
 	func update() -> void:
@@ -122,13 +122,14 @@ class Water extends StageNode:
 			b.swim_ticks = 61
 
 	func _splash(i: int, at: Vector2, speed: float, units: int) -> void:
-		var size := units / 5.0 if units >= 6 else 1.0
-		# Only into points with nothing pending: while it sloshes, a body makes no splash. Measured in 4-8.
+		# Measured in 4-8 against the real surface: while it sloshes no splash shows, though the trace of the code
+		# has no such test (OBJECTS_SPEC 13.4, not settled). Without this the surface is 4 to 6 u off in frames 94-100.
 		if impulses[i] != 0.0 or impulses[i + 1] != 0.0:
 			return
+		var size := units / 5.0 if units >= 6 else 1.0
 		var share := clampf(at.distance_to(surface[i]) / maxf(surface[i].distance_to(surface[i + 1]), 0.001), 0.0, 1.0)
-		impulses[i] = -7.0 * speed * size * (1.0 - share)
-		impulses[i + 1] = -7.0 * speed * size * share
+		impulses[i] -= 7.0 * speed * size * (1.0 - share)
+		impulses[i + 1] -= 7.0 * speed * size * share
 		if units >= 10:
 			if i > 0: impulses[i - 1] = impulses[i] * 0.5
 			if i + 2 < impulses.size(): impulses[i + 2] = impulses[i + 1] * 0.5

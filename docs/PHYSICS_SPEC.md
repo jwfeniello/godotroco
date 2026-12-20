@@ -236,7 +236,7 @@ Your figures for N = 16 (0.67, 0.5, 0.33, 0.17) fit these weights if they are di
 - "eat" for 90 ticks uses ticks 1 to 90 in 90 steps. In the 91st step "stay" follows at tick 0. Tick 90 is tick 18 of the table, where y is 0, so a gulp that runs its full length leaves only the last 0.010 u. When it is cut off earlier, up to 0.83 u stay in the ring.
 
 **Swimming.** CONFIRMED (T)
-- Let s be the step whose collision stage finds the body in the water (surface test, OBJECTS_SPEC 13.4). In the behaviour part of s + 1 it goes over to swimming, with no new clip yet. In s + 2 the clip starts at tick 0, and the righting push begins. **The first movement comes in s + 3, with tick 1.**
+- Let s be the step whose collision stage finds the body in the water (surface test, OBJECTS_SPEC 13.4). In the behaviour part of s + 1 it goes over to swimming, with no new clip yet. In s + 2 the clip starts at tick 0, and the righting push begins. **The first movement comes in s + 3, with tick 1.** That is what the code gives with the order bodies, behaviour, collision, which I checked again. You measured the start one step earlier (s + 1, first movement in s + 2). Not settled; LIKELY a difference of one step in which step the reading counts as s.
 - This needs a body that is not gulping, jumping, splitting or carried by wind, and gather not held.
 - In every later step: tilt above 20 degrees gives "swim", otherwise "swimcenter". If that is not the clip playing, it is started **at tick 0: the tick is not kept**. The next step moves the points by the whole difference between the old offset and tick 1 of the new clip.
 - "swim" is one clip for both sides. With gravity pulling to the left, x changes sign; going straight from one side to the other does not restart it.
@@ -700,7 +700,8 @@ A query with the box x -560 to -520, y 500 to 540 gives, in this order (one grou
   - Velocity retained per step becomes 0.9.
   - Moving less than 5 u from the surface scales the pull by (distance / 3).
   - The body counts as grounded, with world up as its contact direction, and one jump multiplier is 0.3.
-  - *Swimming:* a righting push of 0.1 per tick acts all the time (as in 4.7). While the tilt is above 20 degrees, every point also moves 0.05 u per tick towards the side gravity pulls to.
+  - *Swimming:* a righting push of 0.1 per tick acts all the time (as in 4.7). While the tilt is above 20 degrees, every point also moves 0.05 u per tick **at right angles to the gravity vector, that is along the screen and so turned by the tilt in world axes**, towards the side gravity pulls to. The direction follows the gravity vector of this step: CONFIRMED (T). The length 0.05 is confirmed by your measurement. I could not see in the code whether the direction vector is made unit length first.
+  - *Body deep in the water:* the deep test alone gives the water's pull and damping, but no swimming, so no clip and no push. Swimming needs the surface test, whose box test needs overlap in x **and** y (confirms your measurement).
   - *Jump out:* while the tilt is above 20 degrees and the body touches a solid surface, every point gains 3.8 u/step upward, at most once per 120 ticks. See also OBJECTS_SPEC 13.4.
 - **Gravity box.** CONFIRMED (T+D) Gravity magnitude becomes 0.0196 x the box's power, in the normal (tilting) direction. This is the same scale as the stage value of 5.0. Only three placements exist: -3.5, -0.8 and 0.15 (negative pulls upward). A fixed direction is supported but unused.
 - **Stiffness areas** (node type loco_katasa). CONFIRMED (T+D) They set the spring multiplier m of section 1.8 to the stored value, with the same cap. Common values: 20, 30, 12 and 100. The first area found counts. **Both** tests must pass:

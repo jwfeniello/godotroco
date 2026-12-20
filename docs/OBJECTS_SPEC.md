@@ -961,7 +961,7 @@ CONFIRMED (T+D). Completes PHYSICS_SPEC 5.5. In 25 of 28 placements the rectangl
 **Shape.** Only pos and scale are used; rotZ and a parent's motion do not matter for play (one node has a parent, at rest).
 - Width 100 x scale x, centred on pos x (plus offset_x). Surface at pos y (plus offset_y). Bottom at 100 x scale y below that. Both offsets are 0 in every placement.
 - The two bottom corners never move.
-- The surface is a line of N = max(5, ceil(20 x scale x)) points, about 5 u apart, from the left edge to the right edge. Point i has across position a_i from -50 to +50 times scale x, and height e_i = offset_y + wave_high x h_i (wave_high is 1 everywhere; the two end points have h = 0).
+- The surface is a line of N = max(5, ceil(20 x scale x)) points, about 5 u apart, from the left edge to the right edge. Point i has across position a_i from -50 to +50 times scale x, and height e_i = offset_y + wave_high x h_i (wave_high is 1 everywhere). **For the two end points the line uses e = offset_y and ignores their h**, but their h and w are simulated like all others (below). (Corrected.)
 - **The surface stays level on screen.** It turns about pos by phi, while its left and right ends keep their world x: point = pos + (a_i - e_i sin phi, a_i tan phi + e_i cos phi). phi follows minus the tilt: each step phi moves 10% of the way to it. With positive tilt (gravity pulling left), the left end is the higher one.
 
 **When a body is in the water.** Worked out afresh in every step's collision handling, from the centroid C; it then governs the next step's gravity and damping. Two tests, the second can overrule the first:
@@ -981,8 +981,14 @@ CONFIRMED (T+D). Completes PHYSICS_SPEC 5.5. In 25 of 28 placements the rectangl
 **Waves.** Each surface point has a height h, a speed w and a pending impulse b. At load h and w are random between -3 and 3, b = 0. Each step:
 1. b is moved into h, at most 10 u per step. While |h| > 5, h is multiplied by 0.99; the same for w.
 2. Using the heights after part 1: w gains 0.1 x (both neighbours' h) + 0.05 x (both second neighbours' h) - own h; then h gains 0.05 w. h is limited to +/-30.
+- All N points take part, the end points too. A neighbour beyond the end of the line counts as h = 0. (Corrected; confirms your measurement.)
+- The tilting rule below comes in the same update, after parts 1 and 2: first phi moves 10% of the way to minus the tilt of this step, then the line is rebuilt, then the tilting rule is tested.
 - *Splash:* when a body's centroid crosses a segment, up or down, at more than 0.7 u/step, the two ends get b = -7 x speed (x n/5 for n >= 6), shared by closeness to the crossing. For n >= 10 the next point outward on each side also gets half of its neighbour's share. A fast body therefore pushes the surface down by up to 30 u for a moment.
-- *Tilting:* in a step where the tilt changes and an end of the surface moves by more than 0.1 u, the 20 points from that end get b changed by 0.075 x (20 - j), j = 0 at the end, against the direction the end moved, and their w is multiplied by 0.7 + 0.015 j.
+- *Tilting:* in a step where the tilt value differs from the one of the step before, each end is tested by itself. If that end's point of the line moved **vertically** by more than 0.1 u since the last rebuild, the 20 points from that end (j = 0 at the end) get b changed by 0.075 x (20 - j), against the direction the end moved, and their w is multiplied by 0.7 + 0.015 j.
+  - b is changed by adding to it. Part 1 of the same update has already moved b into h and left it at 0 (unless |b| was above 10). So in practice **b is set** to this value, as you measured.
+  - Where the two 20-point ranges overlap (N < 40) both are applied, so the b values **add** and w is multiplied twice.
+  - The tilt value the water compares is the game's tilt variable of that step. You measured one more step than the tilt you watched. That fits if this variable reaches its last value one step after the tilt you watched (LIKELY).
+- *Splash and sloshing* (CONTRADICTS your measurement): the splash subtracts from b of the two end points of the crossed segment **without any test of b**. I found no rule that skips it while the surface sloshes. Two things could make a splash look missing in a reading of b. A splash comes in the collision stage, after the water's update, and is moved into h at the start of the next update. And in a sloshing step the slosh value is added on top. Not settled.
 - Starting heights are random, so exact surface heights cannot be reproduced, only their size (about 3 u).
 
 **Reading the surface from a running game (data layout).** CONFIRMED (T)
