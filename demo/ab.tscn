@@ -1,0 +1,36 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://demo/ab.gd" id="1"]
+[ext_resource type="Script" path="res://core/blob_world.gd" id="2"]
+[ext_resource type="Script" path="res://reference/level_view.gd" id="3"]
+[ext_resource type="Script" path="res://audio/stem_mixer.gd" id="4"]
+
+[node name="AB" type="Node2D"]
+script = ExtResource("1")
+
+[node name="View" type="Node2D" parent="."]
+z_index = -2
+script = ExtResource("3")
+
+[node name="Ours" type="Node2D" parent="."]
+script = ExtResource("2")
+
+[node name="Reference" type="Node2D" parent="."]
+script = ExtResource("2")
+reference = true
+
+[node name="Camera" type="Camera2D" parent="."]
+ignore_rotation = false
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+script = ExtResource("4")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Label" type="Label" parent="UI"]
+offset_left = 24.0
+offset_top = 18.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.12, 0.18, 0.26, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 17

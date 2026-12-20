@@ -1,0 +1,7 @@
+.godot/
+*.import
+/shots/
+
+# Decoded from a user-supplied disc image. Never commit or ship.
+/local_assets/
+__pycache__/
