@@ -7,6 +7,23 @@
 
 A 2D soft-body, world-tilt platformer engine for Godot 4.8 in GDScript.
 
+<table>
+  <tr>
+    <td><img src="docs/screenshots/forest-1-1.jpg" alt="Stage 1-1"></td>
+    <td><img src="docs/screenshots/spikes-2-5.jpg" alt="Stage 2-5"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/beach-4-1.jpg" alt="Stage 4-1"></td>
+    <td><img src="docs/screenshots/cave-1-3.jpg" alt="Stage 1-3"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/hills-1-2.jpg" alt="Stage 1-2"></td>
+    <td><img src="docs/screenshots/mushrooms-3-2.jpg" alt="Stage 3-2"></td>
+  </tr>
+</table>
+
+<sub>Rendered by this engine, with the game data imported from a disc image (see <a href="#play-from-your-own-disc-image">Play from your own disc image</a>).</sub>
+
     D:\Godot\Godot_v4.8-stable_win64.exe --path D:\blobtilt
     D:\Godot\Godot_v4.8-stable_win64.exe --path D:\blobtilt -- 2-3 pink
 
